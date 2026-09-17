@@ -26,10 +26,11 @@ RUN dnf upgrade -y --refresh && \
     dnf clean all && \
     rm -rf /var/cache/dnf
 
+
 # Go — stock upstream toolchain (no LTS; latest stable patch). SHA-256 per go.dev/dl.
 # linux-arm64 build: this branch targets Apple Silicon hosts.
-ARG GO_VERSION=1.26.4
-ARG GO_SHA256=ef758ae7c6cf9267c9c0ef080b8965f453d89ab2d25d9eb22de4405925238768
+ARG GO_VERSION=1.27.1
+ARG GO_SHA256=3450b45a3f9ee8568792736a5c5e70a1f2e9b36c35a8f74958c03e51d7d92bec
 RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-arm64.tar.gz" -o /tmp/go.tgz && \
     echo "${GO_SHA256}  /tmp/go.tgz" | sha256sum -c - && \
     tar -C /usr/local -xzf /tmp/go.tgz && \
@@ -37,13 +38,13 @@ RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-arm64.tar.gz" -o /tmp/go
 
 # Node — v24 (Krypton) Active LTS. SHA-256 per nodejs.org/dist.
 # linux-arm64 build: this branch targets Apple Silicon hosts.
-ARG NODE_VERSION=24.17.0
-ARG NODE_SHA256=faa0d59ba7fe7045c950ed09b190578fb8eee73e4358686d38fcc99ca58c1480
-RUN curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-arm64.tar.gz" -o /tmp/node.tgz && \
-    echo "${NODE_SHA256}  /tmp/node.tgz" | sha256sum -c - && \
+ARG NODE_VERSION=24.21.0
+ARG NODE_SHA256=6ad1325edbdb5649c379b75a237147a666c95d4f9ae8d340fef2d1575d289ad2
+RUN curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-arm64.tar.xz" -o /tmp/node.tar.xz && \
+    echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - && \
     mkdir -p /usr/local/node && \
-    tar -C /usr/local/node --strip-components=1 -xzf /tmp/node.tgz && \
-    rm /tmp/node.tgz
+    tar -C /usr/local/node --strip-components=1 -xf /tmp/node.tar.xz && \
+    rm /tmp/node.tar.xz
 
 ENV PATH="/usr/local/go/bin:/usr/local/node/bin:${PATH}"
 
