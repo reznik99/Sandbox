@@ -1,44 +1,38 @@
-FROM fedora:latest
+FROM registry.fedoraproject.org/fedora:latest
 
 # Use a Build Argument for the UID to match your host user
 ARG USER_ID=1000
 ARG GROUP_ID=1000
 
-# Go and Node come from upstream tarballs below, not dnf: Fedora's `golang` is
-# built with GOEXPERIMENT=nodwarf5, which breaks GOTOOLCHAIN=auto switching.
+# Node comes from the upstream tarball below, not dnf: Fedora's nodejs packages
+# lag upstream security releases by weeks.
 RUN dnf upgrade -y --refresh && \
     dnf install -y \
         # Build Tools
         gcc gcc-c++ make \
+        # Go toolchain (signed RPM; patch releases land within days of upstream)
+        golang \
         # LazyVim config bind-mounted from host; plugins in named volumes.
         neovim fd-find \
         # Utilities
         openssh-clients git fzf lsd gnupg2 \
         openssl curl wget vim findutils procps-ng ripgrep \
-        # Codex CLI sandboxing backend
+        # Claude Code sandbox backend
         bubblewrap \
         && \
     dnf clean all && \
     rm -rf /var/cache/dnf
 
-# Go — stock upstream toolchain (no LTS; latest stable patch). SHA-256 per go.dev/dl.
-ARG GO_VERSION=1.27.1
-ARG GO_SHA256=63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445
-RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -o /tmp/go.tgz && \
-    echo "${GO_SHA256}  /tmp/go.tgz" | sha256sum -c - && \
-    tar -C /usr/local -xzf /tmp/go.tgz && \
-    rm /tmp/go.tgz
-
-# Node — v24 (Krypton) Active LTS. SHA-256 per nodejs.org/dist.
-ARG NODE_VERSION=24.21.0
-ARG NODE_SHA256=fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6
+# Node — v26 (Lithium) Active LTS. SHA-256 per nodejs.org/dist.
+ARG NODE_VERSION=26.13.0
+ARG NODE_SHA256=d28a96af6c38596f6d9d97c0ee531c13d238d757742387d1928de822d959e997
 RUN curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" -o /tmp/node.tar.xz && \
     echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - && \
     mkdir -p /usr/local/node && \
     tar -C /usr/local/node --strip-components=1 -xf /tmp/node.tar.xz && \
     rm /tmp/node.tar.xz
 
-ENV PATH="/usr/local/go/bin:/usr/local/node/bin:${PATH}"
+ENV PATH="/usr/local/node/bin:${PATH}"
 
 # Create group and user matching the host IDs
 RUN groupadd -g $GROUP_ID sandbox && \
@@ -87,18 +81,20 @@ ENV NPM_CONFIG_PREFIX=/home/sandbox/.local
 # fast-burn supply-chain worms (Shai-Hulud, etc.) that get yanked within hours.
 # Override per-command with `npm install --min-release-age=0 <pkg>` when needed.
 ENV NPM_CONFIG_MIN_RELEASE_AGE=3
+# Allow install scripts only for the AI agent packages.
+RUN printf 'allow-scripts=@anthropic-ai/claude-code,opencode-ai\n' > /home/sandbox/.npmrc
 
 # Keep npm current; the version bundled with Node lags upstream releases.
 RUN npm install -g npm@latest
 
-# Let `go install` / go.mod fetch newer toolchains on demand, checksum-verified via GOSUMDB.
+# Override Fedora's go.env default (local): let `go install` / go.mod fetch newer
+# toolchains on demand, verified against GOSUMDB.
 ENV GOTOOLCHAIN=auto
 
-# Claude Code, Codex CLI, and OpenCode. State lives in separate volumes mounted
-# only in sandbox-code. OpenCode stores provider credentials under
+# Claude Code and OpenCode. State lives in separate volumes mounted only in
+# sandbox-code. OpenCode stores provider credentials under
 # ~/.local/share/opencode/auth.json and global config under ~/.config/opencode.
-RUN npm install -g --allow-scripts=@anthropic-ai/claude-code,@openai/codex,opencode-ai \
-        @anthropic-ai/claude-code @openai/codex opencode-ai
+RUN npm install -g @anthropic-ai/claude-code opencode-ai
 
 # Go-based LSPs, formatters, linter, debugger.
 # `go install` has no min-release-age equivalent, but GOSUMDB (sum.golang.org)
@@ -110,7 +106,7 @@ RUN go install golang.org/x/tools/gopls@latest && \
     go install github.com/go-delve/delve/cmd/dlv@latest && \
     go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
-# npm-based LSPs, formatters, linter. NPM_CONFIG_MIN_RELEASE_AGE=3 (set above)
+# npm-based LSPs, formatters, linter, npm-check-updates. NPM_CONFIG_MIN_RELEASE_AGE=3 (set above)
 # enforces a 3-day publish-age cooldown — npm resolves to the latest version
 # that is at least 3 days old. Same cooldown applies on rebuild.
 RUN npm install -g \
@@ -118,6 +114,7 @@ RUN npm install -g \
         @vtsls/language-server \
         prettier \
         eslint_d \
-        vscode-langservers-extracted
+        vscode-langservers-extracted \
+        npm-check-updates
 
 CMD ["/bin/bash"]

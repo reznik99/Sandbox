@@ -9,8 +9,8 @@ by isolating dependency execution from your host credentials.
 
 | Tool           | Source                          |
 | -------------- | ------------------------------- |
-| Node.js 24 LTS | nodejs.org (tarball)            |
-| Go             | go.dev (tarball)                |
+| Node.js 26 LTS | nodejs.org (tarball)            |
+| Go             | golang (dnf)                    |
 | GCC/G++        | gcc, gcc-c++                    |
 | Make           | make                   |
 | Git            | git                    |
@@ -28,8 +28,8 @@ by isolating dependency execution from your host credentials.
 | find           | findutils              |
 | ps/top         | procps-ng              |
 | Claude Code    | @anthropic-ai/claude-code (npm) |
-| Codex CLI      | @openai/codex (npm)             |
 | OpenCode       | opencode-ai (npm)               |
+| ncu            | npm-check-updates (npm)         |
 
 ## Build the image
 
@@ -114,8 +114,8 @@ sandbox-code() {
 alias sandbox-stop='podman stop -t 0 --ignore sandbox sandbox-code'
 # Destroy all sandbox containers (image and volumes are kept).
 alias sandbox-nuke='podman rm -f --ignore sandbox sandbox-code'
-# Rebuild the image from scratch
-alias sandbox-rebuild='podman build --no-cache -t sandbox .'
+# Rebuild the image from scratch; --pull=always refreshes the cached base image.
+alias sandbox-rebuild='podman build --no-cache --pull=always -t sandbox .'
 ```
 
 ## Usage
@@ -125,7 +125,7 @@ Two sandboxes for two different jobs. Each is a separate container — you can h
 | Command | Mounts | Ports | Use for |
 | --- | --- | --- | --- |
 | `sandbox` | none | none | Throwaway scratch. Running unknown code with zero credential exposure. |
-| `sandbox-code` | `sandbox-claude` + `sandbox-codex` + `sandbox-opencode-*` volumes + `~/Code` at `/workspace` + `~/.config/nvim` read-only | none | Reading/editing code with Claude Code, Codex CLI, or OpenCode. |
+| `sandbox-code` | `sandbox-claude` + `sandbox-codex` + `sandbox-opencode-*` volumes + `~/Code` at `/workspace` + `~/.config/nvim` read-only | none | Reading/editing code with Claude Code or OpenCode. |
 
 ```bash
 sandbox          # enter the scratch sandbox
@@ -160,8 +160,8 @@ named volumes so writes persist transparently:
   location read by Codex (and originally Claude). It physically lives
   inside the Codex volume, so a single volume holds everything Codex needs.
 
-First time you run `sandbox-code`, the volumes are empty — run `claude login`,
-`codex login`, and `opencode` then `/connect` once and they're persisted from then on. Subsequent
+First time you run `sandbox-code`, the volumes are empty — run `claude login`
+and `opencode` then `/connect` once and they're persisted from then on. Subsequent
 `sandbox-nuke` / `sandbox-rebuild` keeps you logged in.
 
 `sandbox` deliberately does NOT mount the Claude/Codex/OpenCode volumes — it has no
