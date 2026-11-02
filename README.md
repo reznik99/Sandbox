@@ -9,7 +9,7 @@ by isolating dependency execution from your host credentials.
 
 | Tool           | Source                          |
 | -------------- | ------------------------------- |
-| Node.js 24 LTS | nodejs.org (tarball)            |
+| Node.js 26 LTS | nodejs.org (tarball)            |
 | Go             | go.dev (tarball)                |
 | GCC/G++        | gcc, gcc-c++                    |
 | Make           | make                   |
@@ -39,6 +39,7 @@ by isolating dependency execution from your host credentials.
 | protoc-gen-go, protoc-gen-go-grpc, protoc-gen-validate | go install |
 | mockery, golines, gci | go install      |
 | Postman CLI    | postman-cli (npm)      |
+| ncu            | npm-check-updates (npm)         |
 
 ## Build the image
 
@@ -149,8 +150,8 @@ sandbox-code() {
 alias sandbox-stop='podman stop -t 0 --ignore sandbox sandbox-code'
 # Destroy all sandbox containers (image and volumes are kept).
 alias sandbox-nuke='podman rm -f --ignore sandbox sandbox-code'
-# Rebuild the image from scratch
-alias sandbox-rebuild='podman build --no-cache -t sandbox .'
+# Rebuild the image from scratch; --pull=always refreshes the cached base image.
+alias sandbox-rebuild='podman build --no-cache --pull=always -t sandbox .'
 ```
 
 ## Usage

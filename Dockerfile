@@ -1,4 +1,4 @@
-FROM fedora:latest
+FROM registry.fedoraproject.org/fedora:latest
 
 # Use a Build Argument for the UID to match your host user
 ARG USER_ID=1000
@@ -20,12 +20,11 @@ RUN dnf upgrade -y --refresh && \
         # Caruso work: GitHub CLI, JSON wrangling, protoc compiler
         # (codegen plugins are installed via `go install` below).
         gh jq protobuf-compiler \
-        # Codex CLI sandboxing backend
+        # AI agent sandbox backend
         bubblewrap \
         && \
     dnf clean all && \
     rm -rf /var/cache/dnf
-
 
 # Go — stock upstream toolchain (no LTS; latest stable patch). SHA-256 per go.dev/dl.
 # linux-arm64 build: this branch targets Apple Silicon hosts.
@@ -36,10 +35,10 @@ RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-arm64.tar.gz" -o /tmp/go
     tar -C /usr/local -xzf /tmp/go.tgz && \
     rm /tmp/go.tgz
 
-# Node — v24 (Krypton) Active LTS. SHA-256 per nodejs.org/dist.
+# Node — v26 (Lithium) Active LTS. SHA-256 per nodejs.org/dist.
 # linux-arm64 build: this branch targets Apple Silicon hosts.
-ARG NODE_VERSION=24.21.0
-ARG NODE_SHA256=6ad1325edbdb5649c379b75a237147a666c95d4f9ae8d340fef2d1575d289ad2
+ARG NODE_VERSION=26.13.0
+ARG NODE_SHA256=406fe3fbde1c054adff8b297c16fdb5af6659db327c1ac8acd46b56ef1af9a92
 RUN curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-arm64.tar.xz" -o /tmp/node.tar.xz && \
     echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - && \
     mkdir -p /usr/local/node && \
@@ -96,9 +95,11 @@ ENV NPM_CONFIG_PREFIX=/home/sandbox/.local
 # fast-burn supply-chain worms (Shai-Hulud, etc.) that get yanked within hours.
 # Override per-command with `npm install --min-release-age=0 <pkg>` when needed.
 ENV NPM_CONFIG_MIN_RELEASE_AGE=3
+# Allow install scripts only for the AI agent packages.
+RUN printf 'allow-scripts=@anthropic-ai/claude-code,@openai/codex,opencode-ai\n' > /home/sandbox/.npmrc
 
 # Upgrade npm so min-release-age (npm >= 11.10) is honored by later installs.
-# Fall back to 11.x when @latest outruns Fedora's node (npm 12 needs node 24.15+).
+# Fall back to 11.x if npm@latest requires a newer Node version.
 RUN npm install -g npm@latest || npm install -g npm@11
 
 # Let `go install` / go.mod fetch newer toolchains on demand, checksum-verified via GOSUMDB.
@@ -120,7 +121,7 @@ RUN go install golang.org/x/tools/gopls@latest && \
     go install github.com/go-delve/delve/cmd/dlv@latest && \
     go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
-# npm-based LSPs, formatters, linter. NPM_CONFIG_MIN_RELEASE_AGE=3 (set above)
+# npm-based LSPs, formatters, linter, npm-check-updates. NPM_CONFIG_MIN_RELEASE_AGE=3 (set above)
 # enforces a 3-day publish-age cooldown — npm resolves to the latest version
 # that is at least 3 days old. Same cooldown applies on rebuild.
 RUN npm install -g \
@@ -128,7 +129,8 @@ RUN npm install -g \
         @vtsls/language-server \
         prettier \
         eslint_d \
-        vscode-langservers-extracted
+        vscode-langservers-extracted \
+        npm-check-updates
 
 # === Caruso work tooling ===
 # Everything below is for the work environment (gh + AWS dev + protobuf codegen
