@@ -34,6 +34,13 @@ RUN curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-l
 
 ENV PATH="/usr/local/node/bin:${PATH}"
 
+# Optional extra CA, PEM text as a build argument, for an intercepting proxy.
+# Node does not read the system store, so it gets the bundle path.
+ARG EXTRA_CA=""
+RUN if [ -n "$EXTRA_CA" ]; then printf '%s\n' "$EXTRA_CA" > /etc/pki/ca-trust/source/anchors/extra-ca.pem; fi && \
+    update-ca-trust
+ENV NODE_EXTRA_CA_CERTS=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+
 # Create group and user matching the host IDs
 RUN groupadd -g $GROUP_ID sandbox && \
     useradd -u $USER_ID -g $GROUP_ID -m -s /bin/bash sandbox

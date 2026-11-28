@@ -74,9 +74,12 @@ sandbox() {
 }
 
 # Sandbox for AI-assisted editing — code mounts + AI agent state + nvim, NO forwarded ports.
+# ~/.config/sandbox/env, if present, is passed as --env-file.
 sandbox-code() {
     local name="sandbox-code"
     local state
+    local envfile=()
+    [ -f ~/.config/sandbox/env ] && envfile=(--env-file ~/.config/sandbox/env)
     state=$(podman inspect --format '{{.State.Status}}' "$name" 2>/dev/null)
 
     if [ "$state" = "running" ]; then
@@ -95,6 +98,7 @@ sandbox-code() {
           --memory=4g \
           --cpus=10 \
           --tmpfs /tmp:rw,nosuid,size=4g \
+          "${envfile[@]}" \
           -v sandbox-claude:/home/sandbox/.claude \
           -v sandbox-codex:/home/sandbox/.codex \
           -v sandbox-opencode-data:/home/sandbox/.local/share/opencode \
@@ -115,7 +119,12 @@ alias sandbox-stop='podman stop -t 0 --ignore sandbox sandbox-code'
 # Destroy all sandbox containers (image and volumes are kept).
 alias sandbox-nuke='podman rm -f --ignore sandbox sandbox-code'
 # Rebuild the image from scratch; --pull=always refreshes the cached base image.
-alias sandbox-rebuild='podman build --no-cache --pull=always -t sandbox .'
+# Run from this directory. Bakes ~/.config/sandbox/ca.pem into the image if present.
+sandbox-rebuild() {
+    local ca=()
+    [ -f ~/.config/sandbox/ca.pem ] && ca=(--build-arg "EXTRA_CA=$(cat ~/.config/sandbox/ca.pem)")
+    podman build --no-cache --pull=always "${ca[@]}" -t sandbox .
+}
 ```
 
 ## Usage
@@ -167,6 +176,27 @@ and `opencode` then `/connect` once and they're persisted from then on. Subseque
 `sandbox` deliberately does NOT mount the Claude/Codex/OpenCode volumes — it has no
 business with your credentials. Worms running in that container can't reach
 the token.
+
+## Optional per-user config
+
+Neither file is required; without them nothing changes.
+
+| File | Effect |
+| --- | --- |
+| `~/.config/sandbox/env` | `KEY=value` lines passed to `sandbox-code` as `--env-file`. A proxy is `HTTPS_PROXY=` and `https_proxy=` here. |
+| `~/.config/sandbox/ca.pem` | Extra CA baked into the image by `sandbox-rebuild`, for an intercepting proxy. |
+
+Example for a host running Clavis:
+
+```
+HTTPS_PROXY=http://host.containers.internal:8177
+https_proxy=http://host.containers.internal:8177
+NO_PROXY=localhost,127.0.0.1
+```
+
+Logins (Claude Code, Codex, OpenCode) stay in their volumes, holding the stubs
+`clavisd login` writes. Only env-based secrets such as `GH_TOKEN=` go in this
+file. Stubs are not secrets; neither file needs protecting.
 
 To add more persistent paths later (e.g. LazyVim plugins), add a named
 volume mount to the relevant function(s) and create the target directory in
