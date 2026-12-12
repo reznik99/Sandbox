@@ -89,7 +89,7 @@ ENV NPM_CONFIG_PREFIX=/home/sandbox/.local
 # Override per-command with `npm install --min-release-age=0 <pkg>` when needed.
 ENV NPM_CONFIG_MIN_RELEASE_AGE=3
 # Allow install scripts only for the AI agent packages.
-RUN printf 'allow-scripts=@anthropic-ai/claude-code,opencode-ai\n' > /home/sandbox/.npmrc
+RUN printf 'min-release-age=3\nallow-scripts=@anthropic-ai/claude-code,@opencode/cli\n' > /home/sandbox/.npmrc
 
 # Keep npm current; the version bundled with Node lags upstream releases.
 RUN npm install -g npm@latest
@@ -101,7 +101,7 @@ ENV GOTOOLCHAIN=auto
 # Claude Code and OpenCode. State lives in separate volumes mounted only in
 # sandbox-code. OpenCode stores provider credentials under
 # ~/.local/share/opencode/auth.json and global config under ~/.config/opencode.
-RUN npm install -g @anthropic-ai/claude-code opencode-ai
+RUN npm install -g @anthropic-ai/claude-code @opencode/cli
 
 # Go-based LSPs, formatters, linter, debugger.
 # `go install` has no min-release-age equivalent, but GOSUMDB (sum.golang.org)
@@ -111,7 +111,8 @@ RUN go install golang.org/x/tools/gopls@latest && \
     go install mvdan.cc/gofumpt@latest && \
     go install golang.org/x/tools/cmd/goimports@latest && \
     go install github.com/go-delve/delve/cmd/dlv@latest && \
-    go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+    go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest && \
+    go install honnef.co/go/tools/cmd/staticcheck@latest
 
 # npm-based LSPs, formatters, linter, npm-check-updates. NPM_CONFIG_MIN_RELEASE_AGE=3 (set above)
 # enforces a 3-day publish-age cooldown — npm resolves to the latest version

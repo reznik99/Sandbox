@@ -28,7 +28,7 @@ by isolating dependency execution from your host credentials.
 | find           | findutils              |
 | ps/top         | procps-ng              |
 | Claude Code    | @anthropic-ai/claude-code (npm) |
-| OpenCode       | opencode-ai (npm)               |
+| OpenCode       | @opencode/cli (npm)             |
 | ncu            | npm-check-updates (npm)         |
 
 ## Build the image
