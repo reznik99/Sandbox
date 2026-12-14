@@ -12,10 +12,8 @@ RUN dnf upgrade -y --refresh && \
         gcc gcc-c++ make \
         # Go toolchain (signed RPM; patch releases land within days of upstream)
         golang \
-        # LazyVim config bind-mounted from host; plugins in named volumes.
-        neovim fd-find \
         # Utilities
-        openssh-clients git fzf lsd gnupg2 \
+        openssh-clients git fzf fd-find lsd gnupg2 \
         openssl curl wget vim findutils procps-ng ripgrep \
         # Claude Code sandbox backend
         bubblewrap \
@@ -65,14 +63,10 @@ WORKDIR /home/sandbox
 #   .codex/agents            — shared agent skills, exposed as ~/.agents via symlink
 #   .local/share/opencode    — OpenCode auth/data                  (sandbox-opencode-data)
 #   .config/opencode         — OpenCode global config              (sandbox-opencode-config)
-#   .local/share/nvim        — LazyVim plugins + compiled treesitter parsers  (sandbox-nvim-share)
-#   .local/state/nvim        — undo history, shada, sessions, LSP logs        (sandbox-nvim-state)
 RUN mkdir -p /home/sandbox/.claude \
              /home/sandbox/.codex/agents \
              /home/sandbox/.local/share/opencode \
-             /home/sandbox/.config/opencode \
-             /home/sandbox/.local/share/nvim \
-             /home/sandbox/.local/state/nvim && \
+             /home/sandbox/.config/opencode && \
     ln -s /home/sandbox/.claude/claude.json /home/sandbox/.claude.json && \
     ln -s /home/sandbox/.codex/agents       /home/sandbox/.agents
 
@@ -114,15 +108,10 @@ RUN go install golang.org/x/tools/gopls@latest && \
     go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest && \
     go install honnef.co/go/tools/cmd/staticcheck@latest
 
-# npm-based LSPs, formatters, linter, npm-check-updates. NPM_CONFIG_MIN_RELEASE_AGE=3 (set above)
-# enforces a 3-day publish-age cooldown — npm resolves to the latest version
-# that is at least 3 days old. Same cooldown applies on rebuild.
+# TypeScript, formatting and dependency updates use the same 3-day npm cooldown.
 RUN npm install -g \
         typescript \
-        @vtsls/language-server \
         prettier \
-        eslint_d \
-        vscode-langservers-extracted \
         npm-check-updates
 
 CMD ["/bin/bash"]

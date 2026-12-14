@@ -19,7 +19,6 @@ by isolating dependency execution from your host credentials.
 | OpenSSL        | openssl                |
 | curl           | curl                   |
 | wget           | wget                   |
-| Neovim         | neovim                 |
 | Vim            | vim                    |
 | fzf            | fzf                    |
 | lsd            | lsd                    |
@@ -73,7 +72,7 @@ sandbox() {
     fi
 }
 
-# Sandbox for AI-assisted editing — code mounts + AI agent state + nvim, NO forwarded ports.
+# Sandbox for AI-assisted editing — code mount + AI agent state, NO forwarded ports.
 # ~/.config/sandbox/env, if present, is passed as --env-file.
 sandbox-code() {
     local name="sandbox-code"
@@ -103,9 +102,6 @@ sandbox-code() {
           -v sandbox-codex:/home/sandbox/.codex \
           -v sandbox-opencode-data:/home/sandbox/.local/share/opencode \
           -v sandbox-opencode-config:/home/sandbox/.config/opencode \
-          -v sandbox-nvim-share:/home/sandbox/.local/share/nvim \
-          -v sandbox-nvim-state:/home/sandbox/.local/state/nvim \
-          -v ~/.config/nvim:/home/sandbox/.config/nvim:ro,z \
           -v ~/Code:/workspace:rw,z \
           -w /workspace \
           localhost/sandbox sleep infinity
@@ -134,7 +130,7 @@ Two sandboxes for two different jobs. Each is a separate container — you can h
 | Command | Mounts | Ports | Use for |
 | --- | --- | --- | --- |
 | `sandbox` | none | none | Throwaway scratch. Running unknown code with zero credential exposure. |
-| `sandbox-code` | `sandbox-claude` + `sandbox-codex` + `sandbox-opencode-*` volumes + `~/Code` at `/workspace` + `~/.config/nvim` read-only | none | Reading/editing code with Claude Code or OpenCode. |
+| `sandbox-code` | `sandbox-claude` + `sandbox-codex` + `sandbox-opencode-*` volumes + `~/Code` at `/workspace` | none | Reading/editing code with Claude Code or OpenCode. |
 
 ```bash
 sandbox          # enter the scratch sandbox
@@ -198,7 +194,7 @@ Logins (Claude Code, Codex, OpenCode) stay in their volumes, holding the stubs
 `clavisd login` writes. Only env-based secrets such as `GH_TOKEN=` go in this
 file. Stubs are not secrets; neither file needs protecting.
 
-To add more persistent paths later (e.g. LazyVim plugins), add a named
+To add more persistent paths later, add a named
 volume mount to the relevant function(s) and create the target directory in
 the `Dockerfile` so the volume inherits correct ownership on first mount.
 
@@ -220,9 +216,6 @@ Each container runs with:
   for the fully isolated scratch sandbox
 - `--init` — proper PID 1 reaps zombies (matters for long-lived sessions)
 - Non-root user (`sandbox`) inside the container
-- `~/.config/nvim` mounted read-only in `sandbox-code` — a compromised dep
-  can't rewrite your host nvim config (which executes when you open nvim
-  outside the container)
 
 The image also bakes in defenses against npm supply-chain attacks:
 
